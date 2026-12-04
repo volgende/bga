@@ -304,6 +304,9 @@
     .subtab-btn { font-size: .76rem; padding: 7px 12px; }
   }
   .gtag { color:#7a8089; font-weight:700; font-size:.74rem; margin-right:3px; white-space:nowrap; }
+  #gs-main thead th.gs-sort { cursor: pointer; user-select: none; white-space: nowrap; }
+  #gs-main thead th.gs-sort:hover { background: rgba(255,255,255,.14); }
+  .gs-arrow { font-size: .72em; }
 </style>
 </head>
 <body>
@@ -407,14 +410,14 @@
 <div class="section" id="ms-games">
   <h2>ゲーム別成績</h2>
   <div class="table-wrap">
-  <table class="gs-table">
+  <table class="gs-table" id="gs-main">
     <thead>
       <tr>
-        <th>ゲーム</th>
-        <th>対戦数</th>
-        <th style="color:#74c0fc">sasuken2999</th>
-        <th style="color:#69db7c">aohige nagoya</th>
-        <th style="color:#f1948a">Jin2798</th>
+        <th class="gs-sort" onclick="sortGS(0,'text')">ゲーム<span class="gs-arrow"></span></th>
+        <th class="gs-sort" onclick="sortGS(1,'num')">対戦数<span class="gs-arrow"></span></th>
+        <th class="gs-sort" style="color:#74c0fc" onclick="sortGS(2,'num')">sasuken2999<span class="gs-arrow"></span></th>
+        <th class="gs-sort" style="color:#69db7c" onclick="sortGS(3,'num')">aohige nagoya<span class="gs-arrow"></span></th>
+        <th class="gs-sort" style="color:#f1948a" onclick="sortGS(4,'num')">Jin2798<span class="gs-arrow"></span></th>
       </tr>
     </thead>
     <tbody>
@@ -2992,6 +2995,34 @@ function showMainSection(name) {
   document.getElementById("ms-history").style.display = name === "history" ? "" : "none";
   document.querySelectorAll(".subtab-btn").forEach(function(b) { b.classList.remove("active"); });
   document.querySelector(".subtab-btn[data-sub='" + name + "']").classList.add("active");
+}
+var _gsSort = { col: -1, dir: 1 };
+function sortGS(col, type) {
+  var tbody = document.getElementById("gs-main").tBodies[0];
+  var rows = Array.prototype.slice.call(tbody.rows);
+  if (_gsSort.col === col) { _gsSort.dir = -_gsSort.dir; }
+  else { _gsSort.col = col; _gsSort.dir = (type === "num") ? -1 : 1; }
+  var dir = _gsSort.dir;
+  function val(row) {
+    var cell = row.cells[col];
+    if (col === 0) { var a = cell.querySelector("a"); return a ? a.textContent.trim() : ""; }
+    if (col === 1) { return parseFloat(cell.textContent) || 0; }
+    var wn = cell.querySelector(".win-num"); return wn ? (parseFloat(wn.textContent) || 0) : 0;
+  }
+  function name0(row) { var a = row.cells[0].querySelector("a"); return a ? a.textContent : ""; }
+  rows.sort(function (ra, rb) {
+    var a = val(ra), b = val(rb), r;
+    if (type === "text") { r = String(a).localeCompare(String(b), "ja"); }
+    else { r = a - b; }
+    if (r !== 0) return r * dir;
+    return name0(ra).localeCompare(name0(rb), "ja");
+  });
+  rows.forEach(function (r) { tbody.appendChild(r); });
+  var ths = document.querySelectorAll("#gs-main thead th.gs-sort");
+  for (var i = 0; i < ths.length; i++) {
+    var arrow = ths[i].querySelector(".gs-arrow");
+    if (arrow) arrow.textContent = (i === col) ? (dir === 1 ? " ▲" : " ▼") : "";
+  }
 }
 </script>
 
