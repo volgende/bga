@@ -310,6 +310,10 @@
   .gs-gamecell { display: flex; align-items: center; gap: 10px; }
   .gs-thumb { width: 46px; height: 46px; object-fit: contain; border-radius: 5px; flex-shrink: 0; background: #f2f2f4; }
   .gs-gametext { min-width: 0; }
+  .gs-thumb, .ht-thumb { cursor: zoom-in; }
+  #img-lightbox { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.8); cursor: zoom-out; }
+  #img-lightbox.open { display: flex; }
+  #img-lightbox img { max-width: 90vw; max-height: 90vh; width: auto; height: auto; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.5); background: #fff; }
   .ht-thumb { width: 42px; height: 42px; object-fit: contain; border-radius: 5px; background: #f2f2f4; display: block; }
   td.ht-thumb-cell { width: 42px; }
 </style>
@@ -3163,7 +3167,25 @@ function sortGS(col, type) {
     if (arrow) arrow.textContent = (i === col) ? (dir === 1 ? " ▲" : " ▼") : "";
   }
 }
+
+/* サムネイルのクリックで拡大表示 */
+document.addEventListener("DOMContentLoaded", function () {
+  var box = document.getElementById("img-lightbox");
+  var bimg = document.getElementById("img-lightbox-img");
+  function open(src) { bimg.src = src; box.classList.add("open"); }
+  function close() { box.classList.remove("open"); bimg.src = ""; }
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "IMG" && (t.classList.contains("gs-thumb") || t.classList.contains("ht-thumb"))) {
+      open(t.src);
+    }
+  });
+  box.addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+});
 </script>
+
+<div id="img-lightbox"><img id="img-lightbox-img" src="" alt=""></div>
 
 </body>
 </html>
