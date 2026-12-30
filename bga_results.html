@@ -250,7 +250,7 @@
   .pt-note { font-size: .67rem; color: var(--muted); margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); text-align: right; }
 
   /* ── 年フィルター ── */
-  .year-filter { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; }
+  .year-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 20px 24px 6px; margin: 0; }
   .year-filter label { font-weight: 700; color: #555; font-size: .85rem; }
   .year-filter select {
     font-family: inherit; font-size: .85rem; font-weight: 600; color: #333;
@@ -258,7 +258,14 @@
     background: #fff; cursor: pointer; min-width: 130px;
   }
   .year-filter select:focus { outline: none; border-color: var(--s); box-shadow: 0 0 0 2px rgba(41,128,185,.15); }
+  #filter-count {
+    display: inline-flex; align-items: baseline; gap: 2px;
+    padding: 5px 12px; border-radius: 999px; background: #eef4fb;
+    color: var(--s); font-weight: 800; font-size: .9rem; white-space: nowrap;
+  }
+  #filter-count .fc-unit { font-size: .72rem; font-weight: 700; }
   #filter-empty { padding: 28px 16px; text-align: center; color: var(--muted); font-size: .9rem; }
+  @media (max-width: 600px) { .year-filter { padding: 16px 12px 6px; } }
 
   /* ── タブUI ── */
   .tab-bar {
@@ -361,6 +368,7 @@
     <option value="2026">2026年</option>
     <option value="2025">2025年</option>
   </select>
+  <span id="filter-count">138<span class="fc-unit">戦</span></span>
 </div>
 
 <!-- 総合サマリー -->
@@ -1235,7 +1243,7 @@
       </tr>
 
       <tr>
-        <td>2</td><td class="date">2026-12-31<br>（本日）</td>
+        <td>2</td><td class="date">2026-12-30<br>（1日前）</td>
         <td class="ht-thumb-cell"><img class="ht-thumb" src="https://x.boardgamearena.net/data/gamemedia/welcometo/box/en_280.png" alt="" loading="lazy"></td>
         <td class="game-name"><a href="https://boardgamearena.com/gamepanel?game=welcometo" target="_blank" rel="noopener">ウェルカム・トゥ</a><br><span style="font-weight:400;color:#999;font-size:.78rem">Welcome To...</span></td>
         <td class="pt-time">10</td>
@@ -1247,7 +1255,7 @@
       </tr>
 
       <tr>
-        <td>3</td><td class="date">2026-12-31<br>（本日）</td>
+        <td>3</td><td class="date">2026-12-30<br>（1日前）</td>
         <td class="ht-thumb-cell"><img class="ht-thumb" src="https://x.boardgamearena.net/data/gamemedia/serenity/box/en_280.png" alt="" loading="lazy"></td>
         <td class="game-name"><a href="https://boardgamearena.com/gamepanel?game=serenity" target="_blank" rel="noopener">セレニティ</a><br><span style="font-weight:400;color:#999;font-size:.78rem">Serenity</span></td>
         <td class="pt-time">10</td>
@@ -1259,7 +1267,7 @@
       </tr>
 
       <tr>
-        <td>4</td><td class="date">2026-12-31<br>（本日）</td>
+        <td>4</td><td class="date">2026-12-30<br>（1日前）</td>
         <td class="ht-thumb-cell"><img class="ht-thumb" src="https://x.boardgamearena.net/data/gamemedia/feastforodin/box/en_280.png" alt="" loading="lazy"></td>
         <td class="game-name"><a href="https://boardgamearena.com/gamepanel?game=feastforodin" target="_blank" rel="noopener">オーディンの祝祭</a><br><span style="font-weight:400;color:#999;font-size:.78rem">A Feast for Odin</span></td>
         <td class="pt-time">60</td>
@@ -3556,6 +3564,8 @@ document.addEventListener("DOMContentLoaded", function () {
     updateChart(list);
     updateHistory(year);
     document.querySelectorAll("#gs-main .gs-arrow").forEach(function (a) { a.textContent = ""; });
+    var cnt = document.getElementById("filter-count");
+    if (cnt) cnt.innerHTML = list.length + '<span class="fc-unit">戦</span>';
     var empty = document.getElementById("filter-empty");
     if (empty) empty.style.display = list.length ? "none" : "";
   };
