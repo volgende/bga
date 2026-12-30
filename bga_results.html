@@ -249,6 +249,17 @@
   .pt-xg { display: block; font-size: .58rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
   .pt-note { font-size: .67rem; color: var(--muted); margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); text-align: right; }
 
+  /* ── 年フィルター ── */
+  .year-filter { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; }
+  .year-filter label { font-weight: 700; color: #555; font-size: .85rem; }
+  .year-filter select {
+    font-family: inherit; font-size: .85rem; font-weight: 600; color: #333;
+    padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
+    background: #fff; cursor: pointer; min-width: 130px;
+  }
+  .year-filter select:focus { outline: none; border-color: var(--s); box-shadow: 0 0 0 2px rgba(41,128,185,.15); }
+  #filter-empty { padding: 28px 16px; text-align: center; color: var(--muted); font-size: .9rem; }
+
   /* ── タブUI ── */
   .tab-bar {
     display: flex;
@@ -340,6 +351,18 @@
 </div>
 
 <div id="tab-main">
+
+<!-- 期間フィルター -->
+<div class="year-filter">
+  <label for="year-select">期間で絞り込み：</label>
+  <select id="year-select" onchange="applyYearFilter(this.value)">
+    <option value="all">すべて</option>
+    <option value="2027">2027年</option>
+    <option value="2026">2026年</option>
+    <option value="2025">2025年</option>
+  </select>
+</div>
+
 <!-- 総合サマリー -->
 <div class="summary">
 
@@ -414,6 +437,8 @@
   <button class="subtab-btn"        data-sub="chart"   onclick="showMainSection('chart')">プレイ時間別 1位獲得数</button>
   <button class="subtab-btn"        data-sub="history" onclick="showMainSection('history')">全対戦履歴</button>
 </div>
+
+<div id="filter-empty" style="display:none">選択した期間の対戦データはありません。</div>
 
 <!-- ゲーム別成績 -->
 <div class="section" id="ms-games">
@@ -3368,6 +3393,175 @@ document.addEventListener("DOMContentLoaded", function () {
   box.addEventListener("click", close);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
 });
+
+/* ── 期間（年）フィルター ── */
+(function () {
+  var NAMES = { s: "sasuken2999", a: "aohige nagoya", j: "Jin2798" };
+  var GAMES = [];    // {row, year, slug, jp, bucket, ranks:[{r,who}], winners:[who]}
+  var GSROWS = [];   // {row, slug}
+  var jpMap = {};
+
+  function whoOf(rrow) {
+    if (rrow.querySelector(".p-s")) return "s";
+    if (rrow.querySelector(".p-a")) return "a";
+    if (rrow.querySelector(".p-j")) return "j";
+    return null;
+  }
+
+  function build() {
+    var gsBody = document.querySelector("#gs-main tbody");
+    if (gsBody) {
+      Array.prototype.forEach.call(gsBody.rows, function (row) {
+        var a = row.cells[0] && row.cells[0].querySelector("a");
+        if (!a) return;
+        var m = a.href.match(/game=([a-z0-9]+)/i);
+        GSROWS.push({ row: row, slug: m ? m[1] : a.textContent.trim() });
+      });
+    }
+    var hBody = document.querySelector("#ms-history table.ht tbody");
+    if (hBody) {
+      Array.prototype.forEach.call(hBody.rows, function (row) {
+        var dc = row.querySelector(".date");
+        if (!dc) return;
+        var ym = dc.textContent.match(/(\d{4})-/);
+        if (!ym) return;
+        var link = row.querySelector(".game-name a");
+        var sm = link ? link.href.match(/game=([a-z0-9]+)/i) : null;
+        var slug = sm ? sm[1] : (link ? link.textContent.trim() : "");
+        var jp = link ? link.textContent.trim() : "";
+        jpMap[slug] = jp;
+        var pt = row.querySelector(".pt-time");
+        var bucket = pt ? (parseInt(pt.textContent, 10) || 0) : 0;
+        var ranks = [], winners = [];
+        Array.prototype.forEach.call(row.querySelectorAll(".rrow"), function (rr) {
+          var b = rr.querySelector(".badge");
+          // バッジ: b1/b2/b3=順位, bW(勝者)=1位, bL(敗者)=2位 として集計
+          var r = !b ? 3
+            : b.classList.contains("b1") ? 1
+            : b.classList.contains("b2") ? 2
+            : b.classList.contains("b3") ? 3
+            : b.classList.contains("bW") ? 1
+            : b.classList.contains("bL") ? 2 : 3;
+          var who = whoOf(rr);
+          if (who) { ranks.push({ r: r, who: who }); if (r === 1) winners.push(who); }
+        });
+        GAMES.push({ row: row, year: ym[1], slug: slug, jp: jp, bucket: bucket, ranks: ranks, winners: winners });
+      });
+    }
+  }
+
+  function updateCards(list) {
+    var c = { s: [0, 0, 0], a: [0, 0, 0], j: [0, 0, 0] };
+    list.forEach(function (g) { g.ranks.forEach(function (x) { c[x.who][x.r - 1]++; }); });
+    var cards = document.querySelectorAll("#tab-main .summary .card:not(.card-total)");
+    var order = ["s", "a", "j"];
+    for (var i = 0; i < cards.length && i < 3; i++) {
+      var rc = cards[i].querySelectorAll(".rank-count");
+      if (rc.length >= 3) {
+        rc[0].textContent = c[order[i]][0];
+        rc[1].textContent = c[order[i]][1];
+        rc[2].textContent = c[order[i]][2];
+      }
+      var sub = cards[i].querySelector(".card-sub");
+      if (sub) sub.textContent = list.length + "戦中";
+    }
+    var tn = document.querySelector("#tab-main .card-total .total-num");
+    if (tn) tn.textContent = list.length;
+  }
+
+  function setWinCell(cell, wins, plays, who) {
+    var wn = cell.querySelector(".win-num");
+    if (wn) wn.textContent = wins;
+    var bg = cell.querySelector(".bar-bg");
+    if (bg) bg.innerHTML = (wins > 0 && plays > 0)
+      ? '<div class="bar-fill bar-' + who + '" style="width:' + Math.round(wins / plays * 100) + '%"></div>'
+      : "";
+  }
+
+  function updateGameStats(list) {
+    var agg = {};
+    list.forEach(function (g) {
+      var a = agg[g.slug] || (agg[g.slug] = { plays: 0, s: 0, a: 0, j: 0 });
+      a.plays++;
+      g.winners.forEach(function (w) { a[w]++; });
+    });
+    GSROWS.forEach(function (gr) {
+      var a = agg[gr.slug];
+      if (!a) { gr.row.style.display = "none"; return; }
+      gr.row.style.display = "";
+      gr.row.cells[1].textContent = a.plays;
+      setWinCell(gr.row.cells[2], a.s, a.plays, "s");
+      setWinCell(gr.row.cells[3], a.a, a.plays, "a");
+      setWinCell(gr.row.cells[4], a.j, a.plays, "j");
+    });
+  }
+
+  function updateHistory(year) {
+    var n = 0;
+    GAMES.forEach(function (g) {
+      var show = (year === "all" || g.year === year);
+      g.row.style.display = show ? "" : "none";
+      if (show) { n++; if (g.row.cells[0]) g.row.cells[0].textContent = n; }
+    });
+    return n;
+  }
+
+  function updateChart(list) {
+    var bz = document.querySelector("#ms-chart .pt-barzone");
+    var yx = document.querySelector("#ms-chart .pt-yaxis");
+    var xl = document.querySelector("#ms-chart .pt-xlabels");
+    if (!bz || !yx || !xl) return;
+    var buckets = {};
+    list.forEach(function (g) {
+      var b = buckets[g.bucket] || (buckets[g.bucket] = { s: 0, a: 0, j: 0, titles: [], seen: {} });
+      g.winners.forEach(function (w) { b[w]++; });
+      if (!b.seen[g.slug]) { b.seen[g.slug] = 1; b.titles.push(jpMap[g.slug] || g.slug); }
+    });
+    var keys = Object.keys(buckets).map(Number).sort(function (a, b) { return a - b; });
+    var maxW = 0;
+    keys.forEach(function (k) { var b = buckets[k]; maxW = Math.max(maxW, b.s, b.a, b.j); });
+    var top = Math.max(2, Math.ceil(maxW / 2) * 2), unit = 20, barArea = top * unit;
+    var yl = "";
+    for (var v = top; v >= 2; v -= 2) yl += '<span class="pt-yl">' + v + '</span>';
+    yx.innerHTML = yl;
+    yx.style.height = ((top / 2 - 1) * 40 + 20) + "px";
+    var gl = "";
+    for (var v2 = top; v2 >= 2; v2 -= 2) gl += '<div class="pt-gl" style="top:' + (20 + (top - v2) * 20) + 'px" title="' + v2 + '勝ライン"></div>';
+    var groups = '<div class="pt-groups" style="height:' + barArea + 'px">';
+    keys.forEach(function (k) {
+      var b = buckets[k];
+      groups += '<div class="pt-group" style="height:' + barArea + 'px">';
+      ["s", "a", "j"].forEach(function (w) {
+        if (b[w] > 0) groups += '<div class="pt-bar bar-' + w + '" style="height:' + (b[w] * unit) + 'px;background:var(--' + w + ')" title="' + NAMES[w] + ': ' + b[w] + '勝"><span class="pt-n">' + b[w] + '</span></div>';
+      });
+      groups += '</div>';
+    });
+    groups += '</div>';
+    bz.innerHTML = gl + groups;
+    bz.style.height = (barArea + 20) + "px";
+    var xh = "";
+    keys.forEach(function (k) {
+      var b = buckets[k];
+      var titles = b.titles.join(" / ").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+      xh += '<div class="pt-xlabel"><span class="pt-xl">' + k + '分</span><span class="pt-xg" title="' + titles + '">' + b.titles.length + 'タイトル ▴</span></div>';
+    });
+    xl.innerHTML = xh;
+  }
+
+  window.applyYearFilter = function (year) {
+    if (!GAMES.length) build();
+    var list = GAMES.filter(function (g) { return year === "all" || g.year === year; });
+    updateCards(list);
+    updateGameStats(list);
+    updateChart(list);
+    updateHistory(year);
+    document.querySelectorAll("#gs-main .gs-arrow").forEach(function (a) { a.textContent = ""; });
+    var empty = document.getElementById("filter-empty");
+    if (empty) empty.style.display = list.length ? "none" : "";
+  };
+
+  document.addEventListener("DOMContentLoaded", build);
+})();
 </script>
 
 <div id="img-lightbox"><img id="img-lightbox-img" src="" alt=""></div>
