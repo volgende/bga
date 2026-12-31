@@ -258,13 +258,18 @@
     background: #fff; cursor: pointer; min-width: 130px;
   }
   .year-filter select:focus { outline: none; border-color: var(--s); box-shadow: 0 0 0 2px rgba(41,128,185,.15); }
-  #filter-count {
+  #filter-count, #filter-count-trend {
     display: inline-flex; align-items: baseline; gap: 2px;
     padding: 5px 12px; border-radius: 999px; background: #eef4fb;
     color: var(--s); font-weight: 800; font-size: .9rem; white-space: nowrap;
   }
-  #filter-count .fc-unit { font-size: .72rem; font-weight: 700; }
-  #filter-empty { padding: 28px 16px; text-align: center; color: var(--muted); font-size: .9rem; }
+  #filter-count .fc-unit, #filter-count-trend .fc-unit { font-size: .72rem; font-weight: 700; }
+  #filter-empty, #trend-empty { padding: 28px 16px; text-align: center; color: var(--muted); font-size: .9rem; }
+  #trend-filter-note {
+    margin: 0 0 14px; padding: 11px 24px; font-size: .84rem; line-height: 1.7;
+    color: var(--muted); background: #fff7e6; border-left: 4px solid #f0b429;
+  }
+  @media (max-width: 600px) { #trend-filter-note { padding: 10px 14px; } }
   @media (max-width: 600px) { .year-filter { padding: 16px 12px 6px; } }
 
   /* ── タブUI ── */
@@ -362,7 +367,7 @@
 <!-- 期間フィルター -->
 <div class="year-filter">
   <label for="year-select">期間で絞り込み：</label>
-  <select id="year-select" onchange="applyYearFilter(this.value)">
+  <select id="year-select" class="year-select-ctl" onchange="applyYearFilter(this.value)">
     <option value="all">すべて</option>
     <option value="2027">2027年</option>
     <option value="2026">2026年</option>
@@ -3209,8 +3214,22 @@
 
 <div id="tab-trend" style="display:none">
 
+<!-- 期間フィルター（傾向まとめ） -->
+<div class="year-filter">
+  <label for="year-select-trend">期間で絞り込み：</label>
+  <select id="year-select-trend" class="year-select-ctl" onchange="applyYearFilter(this.value)">
+    <option value="all">すべて</option>
+    <option value="2027">2027年</option>
+    <option value="2026">2026年</option>
+    <option value="2025">2025年</option>
+  </select>
+  <span id="filter-count-trend">138<span class="fc-unit">戦</span></span>
+</div>
+<div id="trend-filter-note" style="display:none"></div>
+<div id="trend-empty" style="display:none">選択した期間の対戦データはありません。</div>
+
 <!-- 総合サマリー -->
-<div class="section">
+<div class="section" id="ts-sum">
   <h2>総合サマリー</h2>
   <p style="font-size:.85rem;color:var(--muted);margin:-6px 0 14px;padding:0 2px;">全138戦の着順をもとに集計。スコアはゲームごとに基準が異なるため、順位（1〜3位）で比較しています。</p>
   <div class="table-wrap">
@@ -3227,7 +3246,7 @@
 </div>
 
 <!-- 時間帯別 -->
-<div class="section">
+<div class="section" id="ts-time">
   <h2>ゲーム時間帯（重さ）別の勝率　★最大の特徴</h2>
   <div class="table-wrap">
   <table class="gs-table">
@@ -3243,7 +3262,7 @@
 </div>
 
 <!-- プレイヤー別 -->
-<div class="section">
+<div class="section" id="ts-players">
   <h2>プレイヤー別の傾向</h2>
   <div style="border-left:5px solid var(--s);background:var(--card);border-radius:10px;padding:14px 18px;margin-bottom:14px;box-shadow:0 2px 6px rgba(0,0,0,.07);">
     <div style="font-weight:800;font-size:1.05rem;color:var(--s);margin-bottom:8px;">sasuken2999 — 短時間の瞬発力タイプ</div>
@@ -3272,7 +3291,7 @@
 </div>
 
 <!-- タイトル別ハイライト -->
-<div class="section">
+<div class="section" id="ts-titles">
   <h2>タイトル別ハイライト（複数回プレイ）</h2>
   <div class="table-wrap">
   <table class="gs-table">
@@ -3289,7 +3308,7 @@
 
 
 <!-- 運ゲー vs 戦略ゲーム -->
-<div class="section">
+<div class="section" id="ts-luck">
   <h2>運ゲー vs 戦略ゲーム</h2>
   <p style="font-size:.85rem;color:var(--muted);margin:-6px 0 14px;padding:0 2px;">全138戦を「運要素が強い軽量ゲーム」と「戦略性が高いゲーム」に分けた勝率。</p>
   <div class="table-wrap">
@@ -3308,7 +3327,7 @@
 </div>
 
 <!-- ジャンル別 -->
-<div class="section">
+<div class="section" id="ts-genre">
   <h2>ジャンル別の傾向</h2>
   <p style="font-size:.85rem;color:var(--muted);margin:-6px 0 14px;padding:0 2px;">メカニクスで分類した各自の1位獲得率（★＝そのジャンルの最多勝者）。</p>
   <div class="table-wrap">
@@ -3408,6 +3427,8 @@ document.addEventListener("DOMContentLoaded", function () {
   var GAMES = [];    // {row, year, slug, jp, bucket, ranks:[{r,who}], winners:[who]}
   var GSROWS = [];   // {row, slug}
   var jpMap = {};
+  var genreMap = {}; // slug -> ジャンル名
+  var SNAP = {};     // 傾向タブ各表の全期間(=すべて)時点の元tbody HTML
 
   function whoOf(rrow) {
     if (rrow.querySelector(".p-s")) return "s";
@@ -3423,7 +3444,10 @@ document.addEventListener("DOMContentLoaded", function () {
         var a = row.cells[0] && row.cells[0].querySelector("a");
         if (!a) return;
         var m = a.href.match(/game=([a-z0-9]+)/i);
-        GSROWS.push({ row: row, slug: m ? m[1] : a.textContent.trim() });
+        var gslug = m ? m[1] : a.textContent.trim();
+        var gt = row.querySelector(".gtag");
+        genreMap[gslug] = gt ? gt.textContent.replace(/[【】]/g, "") : "その他";
+        GSROWS.push({ row: row, slug: gslug });
       });
     }
     var hBody = document.querySelector("#ms-history table.ht tbody");
@@ -3456,6 +3480,10 @@ document.addEventListener("DOMContentLoaded", function () {
         GAMES.push({ row: row, year: ym[1], slug: slug, jp: jp, bucket: bucket, ranks: ranks, winners: winners });
       });
     }
+    ["ts-sum", "ts-time", "ts-genre"].forEach(function (id) {
+      var t = document.querySelector("#" + id + " table tbody");
+      if (t) SNAP[id] = t.innerHTML;
+    });
   }
 
   function updateCards(list) {
@@ -3556,16 +3584,132 @@ document.addEventListener("DOMContentLoaded", function () {
     xl.innerHTML = xh;
   }
 
+  /* ── 傾向まとめタブ（数値表のみ動的切替） ── */
+  // 解説文・curated要素を隠し、表(.table-wrap)と見出し(h2)だけ残す
+  function toggleProse(secId, show) {
+    var sec = document.getElementById(secId);
+    if (!sec) return;
+    Array.prototype.forEach.call(sec.children, function (ch) {
+      if (ch.tagName === "H2") return;
+      if (ch.classList && ch.classList.contains("table-wrap")) return;
+      ch.style.display = show ? "" : "none";
+    });
+  }
+
+  function pct(x, n) { return n ? Math.round(x / n * 100) : 0; }
+
+  function updateTrendSummary(list) {
+    var c = { s: [0, 0, 0], a: [0, 0, 0], j: [0, 0, 0] };
+    list.forEach(function (g) { g.ranks.forEach(function (x) { c[x.who][x.r - 1]++; }); });
+    var N = list.length;
+    var arr = ["s", "a", "j"].map(function (w) {
+      var t = c[w][0] + c[w][1] * 2 + c[w][2] * 3;
+      return { w: w, one: c[w][0], two: c[w][1], three: c[w][2], avg: N ? t / N : 0, win: N ? c[w][0] / N * 100 : 0, last: N ? c[w][2] / N * 100 : 0 };
+    });
+    arr.sort(function (x, y) { return x.avg - y.avg; });
+    var tb = document.querySelector("#ts-sum table tbody");
+    if (!tb) return;
+    tb.innerHTML = arr.map(function (p, i) {
+      var nm = '<span class="p-' + p.w + '">' + NAMES[p.w] + '</span>';
+      var avg = N ? p.avg.toFixed(2) + '位' : '—';
+      var win = N ? p.win.toFixed(1) + '%' : '—';
+      var last = N ? p.last.toFixed(1) + '%' : '—';
+      var b = (i === 0 && N);
+      return '<tr><td>' + nm + '</td><td>' + p.one + '</td><td>' + p.two + '</td><td>' + p.three + '</td><td>' +
+        (b ? '<b>' + avg + '</b>' : avg) + '</td><td>' + (b ? '<b>' + win + '</b>' : win) + '</td><td>' + last + '</td></tr>';
+    }).join("");
+  }
+
+  function updateTrendTime(list) {
+    var g3 = { 短: { n: 0, s: 0, a: 0, j: 0 }, 中: { n: 0, s: 0, a: 0, j: 0 }, 長: { n: 0, s: 0, a: 0, j: 0 } };
+    list.forEach(function (g) {
+      var k = g.bucket <= 20 ? "短" : g.bucket <= 40 ? "中" : "長";
+      g3[k].n++; g.winners.forEach(function (w) { g3[k][w]++; });
+    });
+    var rows = [["短（10〜20分）軽量", "短"], ["中（30〜40分）", "中"], ["長（50分以上）重量", "長"]];
+    var tb = document.querySelector("#ts-time table tbody");
+    if (!tb) return;
+    tb.innerHTML = rows.map(function (r) {
+      var d = g3[r[1]], n = d.n, mx = Math.max(d.s, d.a, d.j);
+      function cell(w) {
+        var txt = d[w] + '勝（' + pct(d[w], n) + '%）';
+        return (n && d[w] === mx && d[w] > 0) ? '<td><b>' + txt + '</b></td>' : '<td>' + txt + '</td>';
+      }
+      return '<tr><td>' + r[0] + '</td><td>' + n + '</td>' + cell("s") + cell("a") + cell("j") + '</tr>';
+    }).join("");
+  }
+
+  function updateTrendGenre(list) {
+    var gen = {};
+    list.forEach(function (g) {
+      var ge = genreMap[g.slug] || "その他";
+      var d = gen[ge] || (gen[ge] = { n: 0, s: 0, a: 0, j: 0 });
+      d.n++; g.winners.forEach(function (w) { d[w]++; });
+    });
+    var arr = Object.keys(gen).map(function (k) { var d = gen[k]; d.ge = k; return d; });
+    arr.sort(function (a, b) { return b.n - a.n; });
+    var tb = document.querySelector("#ts-genre table tbody");
+    if (!tb) return;
+    tb.innerHTML = arr.map(function (d) {
+      var n = d.n, mx = Math.max(d.s, d.a, d.j);
+      function cell(w) {
+        var txt = d[w] + '勝（' + pct(d[w], n) + '%）';
+        return (d[w] === mx && d[w] > 0)
+          ? '<td style="color:var(--' + w + ');font-weight:800">' + txt + '★</td>'
+          : '<td>' + txt + '</td>';
+      }
+      return '<tr><td style="text-align:left">' + d.ge + '</td><td>' + n + '</td>' + cell("s") + cell("a") + cell("j") + '</tr>';
+    }).join("");
+  }
+
+  function updateTrend(list, year) {
+    var keepIds = ["ts-sum", "ts-time", "ts-genre"];
+    var hideIds = ["ts-players", "ts-titles", "ts-luck"];
+    var note = document.getElementById("trend-filter-note");
+    var tEmpty = document.getElementById("trend-empty");
+    if (year === "all") {
+      keepIds.forEach(function (id) {
+        var t = document.querySelector("#" + id + " table tbody");
+        if (t && SNAP[id] != null) t.innerHTML = SNAP[id];
+        toggleProse(id, true);
+        var sec = document.getElementById(id); if (sec) sec.style.display = "";
+      });
+      hideIds.forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = ""; });
+      if (note) note.style.display = "none";
+      if (tEmpty) tEmpty.style.display = "none";
+      return;
+    }
+    hideIds.forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = "none"; });
+    if (note) {
+      note.style.display = "";
+      note.innerHTML = '選択期間（<b>' + year + '年</b>）の<b>数値表のみ</b>を表示しています。得意・苦手などの傾向分析・タイトル別ハイライト・運/戦略分類は、全' + GAMES.length + '戦を前提に書かれているため非表示です。';
+    }
+    if (!list.length) {
+      keepIds.forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = "none"; });
+      if (tEmpty) tEmpty.style.display = "";
+      return;
+    }
+    if (tEmpty) tEmpty.style.display = "none";
+    keepIds.forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = ""; toggleProse(id, false); });
+    updateTrendSummary(list);
+    updateTrendTime(list);
+    updateTrendGenre(list);
+  }
+
   window.applyYearFilter = function (year) {
     if (!GAMES.length) build();
+    document.querySelectorAll(".year-select-ctl").forEach(function (s) { if (s.value !== year) s.value = year; });
     var list = GAMES.filter(function (g) { return year === "all" || g.year === year; });
     updateCards(list);
     updateGameStats(list);
     updateChart(list);
     updateHistory(year);
+    updateTrend(list, year);
     document.querySelectorAll("#gs-main .gs-arrow").forEach(function (a) { a.textContent = ""; });
-    var cnt = document.getElementById("filter-count");
-    if (cnt) cnt.innerHTML = list.length + '<span class="fc-unit">戦</span>';
+    var pill = list.length + '<span class="fc-unit">戦</span>';
+    ["filter-count", "filter-count-trend"].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.innerHTML = pill;
+    });
     var empty = document.getElementById("filter-empty");
     if (empty) empty.style.display = list.length ? "none" : "";
   };
